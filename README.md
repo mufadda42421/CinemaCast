@@ -1,0 +1,110 @@
+# CinemaCast
+
+CinemaCast turns a cinema computer into a private local-network streaming host for authorized movie files. Staff choose a movie, prepare an HLS rendition, generate a hall QR code, and share it with guests on the cinema network. Guests watch in their phone browser with no app install.
+
+> Use CinemaCast only with movie files you are authorized to show and to transmit to personal devices on your premises. CinemaCast does not decrypt or bypass DRM. QR tokens, short-lived sessions and subnet rules reduce unauthorized access, but they cannot stop someone from recording a screen with another device.
+
+## What is included
+
+- **Desktop operator app** (Tauri 2 + React + TypeScript + Vite + Tailwind): Dashboard, Movie Manager, Streaming Server, QR Generator, Cinema Configuration, Network Manager, Security Center, Viewer Management, Analytics, System Logs, Settings and About.
+- **Local backend** (FastAPI + Uvicorn + SQLite + FFmpeg/FFprobe): admin API protected by a local token, gated HLS delivery, QR credential signing, session expiry, rate limits, calibration, analytics, logs and backups.
+- **Mobile viewer** (React + Vite + HLS.js with native HLS on iOS): served by the same backend at `/m/<token>`.
+- **Windows packaging**: Tauri NSIS installer and a PyInstaller one-file backend sidecar.
+
+## Requirements
+
+- Windows 10/11 with WebView2 Runtime.
+- Python 3.11+ (tested with 3.14) and `pip install -r backend/requirements.txt`.
+- Node.js 20+ and npm.
+- Rust stable with the Tauri prerequisites (WebView2, MSVC or GNU toolchain).
+- FFmpeg and FFprobe on `PATH` for development. FFmpeg is **not bundled** in the default installer build (see [FFmpeg for installed builds](#ffmpeg-for-installed-builds)).
+
+## Run in development
+
+```powershell
+pip install -r backend/requirements.txt
+cd mobile; npm install; npm run build; cd ..
+cd desktop; npm install
+npm run tauri dev
+```
+
+`tauri dev` starts Vite on `http://127.0.0.1:1420` and the Rust shell. In development the shell starts `python backend/run.py`; the frontend reads the backend URL and admin token through the `get_backend_info` command.
+
+To run only the backend:
+
+```powershell
+python backend/run.py
+```
+
+Health check: `http://127.0.0.1:8730/api/health`. The local admin token is written to `%LOCALAPPDATA%\CinemaCast\admin_token.txt`.
+
+For browser-only frontend work (no Tauri): run the backend, then set `VITE_ADMIN_TOKEN` to the contents of `admin_token.txt` (or paste the token into the startup error screen) and run `npm run dev` in `desktop/`.
+
+## Tests
+
+```powershell
+python -m pytest tests -q
+```
+
+The suite uses an isolated temporary data folder, generates a real H.264/AAC test video with FFmpeg, prepares HLS, authorizes mock LAN viewers, downloads the playlist and segment through the gated `/stream/<session>/<file>` route, and checks expiry, revocation, rate limits, calibration, logs, backups, analytics and PDF/PNG output. It does not test the Tauri window or a physical phone.
+
+## Build the Windows app
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build.ps1
+```
+
+The script:
+
+1. Builds the mobile viewer into `backend/static/mobile`.
+2. Typechecks and builds the desktop frontend into `desktop/dist`.
+3. Builds the backend sidecar with PyInstaller into `desktop/src-tauri/binaries/cinemacast-backend-x86_64-pc-windows-gnu.exe` (the gnu suffix matches the Rust target triple; adjust for an MSVC toolchain).
+4. Runs `npx tauri build` to produce the NSIS installer under `desktop/src-tauri/target/release/bundle/nsis/`.
+
+A built copy is kept at `release/CinemaCast_1.0.0_x64-setup.exe` (about 45 MB). The installer is unsigned unless you add your own code-signing certificate.
+
+The sidecar includes the FastAPI backend and the mobile viewer files. The Tauri shell starts it, waits for `/api/health`, reads the admin token, restarts it from Settings, and asks it to shut down when the window closes.
+
+If the project folder path contains a space and you use the GNU Rust toolchain, `windres` can fail while embedding the Windows resources. The build script handles this automatically with a temporary `subst` drive and `CARGO_TARGET_DIR`; for manual builds, map a drive letter to the project first (for example `subst X: "D:\Cinema Bathroom"`) and build from `X:\desktop`.
+
+### FFmpeg for installed builds
+
+The installers do **not** embed FFmpeg because full Windows builds are very large (about 200 MB per tool). The installed app looks for `ffmpeg.exe` and `ffprobe.exe` next to `CinemaCast.exe`, in `resources\` or `binaries\` beside it, in the Tauri resource folder, and finally on `PATH`. You can also set `CINEMACAST_FFMPEG` and `CINEMACAST_FFPROBE` to explicit paths.
+
+To embed FFmpeg in your own installer: copy `ffmpeg.exe` and `ffprobe.exe` into `desktop/src-tauri/resources/`, add
+
+```json
+"resources": ["resources/ffmpeg.exe", "resources/ffprobe.exe"]
+```
+
+to the `bundle` object in `desktop/src-tauri/tauri.conf.json`, then rebuild. The Rust shell passes the resource paths to the backend. Check the About page after install to confirm both tools are found.
+
+## Data and privacy
+
+- Default data folder: `%LOCALAPPDATA%\CinemaCast` (override with `CINEMACAST_DATA_DIR`). It contains the SQLite database, `admin_token.txt`, `secret.key`, HLS renditions, thumbnails, backups and logs.
+- Runtime launch configuration (`port`, `bind_host`, `db_path`) is stored in `runtime.json` and read at backend start. Changing the port or database location in Settings needs a backend restart.
+- Original movie files are only read. Removing a movie from the library deletes its database record, thumbnail and prepared HLS files, never the source file.
+- Viewer records contain operational data only: IP address, a hashed random device cookie, a short user-agent string, playback progress, quality and byte counts. No viewer accounts, names or emails are collected.
+- Access paths and session tokens are redacted from system logs. Only hashes of session tokens are stored in the database.
+
+## Security model (and limits)
+
+- QR credentials are HMAC-SHA256 signed, short-lived and contain only a session ID, hall ID, movie ID, nonce and timestamps. They never contain file paths or HLS URLs.
+- Session tokens are random 256-bit values. HLS requests are checked against the session, the approved network, the client IP and QR state. Token reuse from another IP ends the session.
+- Viewer traffic is accepted only from configured private RFC1918 subnets (automatic local subnets or a manual allow-list). Loopback is always allowed for local tests.
+- The admin API requires the local admin token. Failed admin and viewer attempts are rate-limited.
+- LAN streaming uses HTTP. Phones reject self-signed certificates, so use HTTPS only with a certificate your cinema network trusts.
+- CinemaCast never changes router, VLAN, DHCP or access point settings. Calibration measures the server LAN path and reads Wi-Fi adapter signal where the OS exposes it; hall coverage still needs an on-site survey. Hall bandwidth and access point numbers are planning estimates, clearly labelled as estimates.
+
+## Project layout
+
+```
+backend/        FastAPI app, services, SQLite schema, static mobile build
+mobile/         standalone mobile viewer (Vite, outputs to backend/static/mobile)
+desktop/        React operator app (Vite) and Tauri shell (desktop/src-tauri)
+tests/          pytest suite with isolated data folder
+scripts/        icon generator and PowerShell build/dev/test scripts
+docs/           architecture, operator guide and development checklist
+```
+
+More detail: [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEVELOPMENT_CHECKLIST.md](docs/DEVELOPMENT_CHECKLIST.md).

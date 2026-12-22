@@ -1,0 +1,22 @@
+# Dependencies and build output
+node_modules/
+desktop/dist/
+mobile/dist/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/src-tauri/binaries/*.exe
+__pycache__/
+*.pyc
+.pytest_cache/
+.freebuff/
+*.log
+
+# Local runtime data
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Installer and bundled media tools (larger than 100 MB, not stored in git)
+release/*.exe
+desktop/src-tauri/resources/*.exe
