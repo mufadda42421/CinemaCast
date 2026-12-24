@@ -15,6 +15,7 @@ from qrcode.constants import ERROR_CORRECT_M
 
 from backend.core.config import APP_VERSION, get_static_mobile_dir, now_iso, now_utc, to_iso
 from backend.core.database import get_db, transaction
+from backend.services import billing
 from backend.services.logs import log_event
 from backend.services.movie_manager import hls_ready
 from backend.services.network_manager import get_base_url
@@ -63,7 +64,12 @@ def serialize_qr(row: dict[str, Any]) -> dict[str, Any]:
     active = bool(row["enabled"]) and not row["revoked_at"] and not expired
     global_limit = int(get_setting("streaming_max_viewers") or 20)
     usage = get_qr_usage_summary(int(row["id"]))
+    billing_summary = billing.summarize_show(int(row["id"]), write=True) or {}
     return {
+        "billing": billing_summary,
+        "show_id": billing_summary.get("show_id", ""),
+        "payment_status": billing_summary.get("payment_status", "not_paid"),
+        "payment_status_label": billing_summary.get("payment_status_label", "Not Paid"),
         "id": int(row["id"]),
         "hall_id": int(row["hall_id"]),
         "movie_id": int(row["movie_id"]),
@@ -143,23 +149,25 @@ def create_qr(
     token = sign_qr_token(jti=jti, hall_id=hall_id, movie_id=int(movie["id"]), nonce=nonce, iat=now_i, exp=exp)
     token_hash = hash_token(token)
     created = now_iso()
+    show_id = secrets.token_urlsafe(18)
     with transaction() as conn:
         old_rows = conn.execute(
             "SELECT id FROM qr_sessions WHERE hall_id = ? AND enabled = 1 AND revoked_at IS NULL", (hall_id,)
         ).fetchall()
         old_ids = [int(r["id"]) for r in old_rows]
         for old_id in old_ids:
-            conn.execute("UPDATE qr_sessions SET enabled = 0, revoked_at = ? WHERE id = ?", (created, old_id))
+            conn.execute("UPDATE qr_sessions SET enabled = 0, revoked_at = ?, show_ended_at = COALESCE(show_ended_at, ?) WHERE id = ?", (created, created, old_id))
         cursor = conn.execute(
             """
-            INSERT INTO qr_sessions(jti, hall_id, movie_id, nonce, iat, exp, token_hash, created_at, enabled, max_viewers, watermark_enabled, quality)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+            INSERT INTO qr_sessions(jti, hall_id, movie_id, nonce, iat, exp, token_hash, created_at, enabled, max_viewers, watermark_enabled, quality, show_id, show_started_at, payment_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, 'not_paid')
             """,
-            (jti, hall_id, int(movie["id"]), nonce, now_i, exp, token_hash, created, limit, 1 if watermark else 0, movie.get("hls_quality")),
+            (jti, hall_id, int(movie["id"]), nonce, now_i, exp, token_hash, created, limit, 1 if watermark else 0, movie.get("hls_quality"), show_id, created),
         )
         qr_id = int(cursor.lastrowid)
     for old_id in old_ids:
         end_all_sessions("access_revoked", qr_session_id=old_id)
+        billing.end_show(old_id)
     log_event(
         "INFO",
         "qr",
@@ -194,6 +202,7 @@ def revoke_qr(qr_id: int, reason: str = "qr_revoked") -> dict[str, Any]:
     with transaction() as conn:
         conn.execute("UPDATE qr_sessions SET enabled = 0, revoked_at = COALESCE(revoked_at, ?) WHERE id = ?", (now_iso(), qr_id))
     ended = end_all_sessions("access_revoked", qr_session_id=qr_id)
+    billing.end_show(qr_id)
     log_event("INFO", "qr", "QR access revoked", {"qr_session_id": qr_id, "hall_id": row["hall_id"], "sessions_ended": ended})
     return get_qr(qr_id)
 

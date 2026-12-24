@@ -42,6 +42,17 @@ The report gives a readiness score, step-by-step results, limitations and recomm
 - **Database location**: Settings copies the live database to a new file. The original file is kept. Restart the backend to use the new file.
 - Maintenance removes expired QR records, old ended sessions and old logs according to the retention settings. Daily aggregates remain.
 
+## Show pricing and payments
+
+1. Generate a QR code in **QR Generator**. That creates a show with a unique show ID.
+2. Open **Show Pricing**. Pick the price region (INR for India, USD for international) and a plan: **Pay Per Viewer** (pay for viewer slots) or **Unlimited Show Pass** (unlimited viewers for this show only).
+3. Press the payment button, then **Open secure payment page** and pay on the provider's hosted page. Return to CinemaCast and press **Verify payment** if the status does not update by itself.
+4. Viewers can join only after the show shows **Payment Verified** or **Active**.
+
+For Pay Per Viewer, connected viewers are counted once each. If every paid viewer slot is in use, create a top-up payment for more slots from the same Show Pricing page. A second plan cannot be added to the same show. The Unlimited Show Pass applies to one show only; a new QR code needs a new pass.
+
+Payment provider keys and prices are server environment variables; see the README section "Show billing and payments". Never put provider secrets in the desktop app or share them with viewers. Use **Revenue & Billing** to see totals, payment history, failed payments, refunds and receipts. Refunds are sent through the provider and recorded only after the provider accepts them.
+
 ## Troubleshooting
 
 - **Port already in use**: change the server port in Settings and restart the backend. Check that another CinemaCast backend or another program does not use the port.

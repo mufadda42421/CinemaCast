@@ -5,6 +5,7 @@ from fastapi import APIRouter
 
 from backend.api.routes import (
     analytics,
+    billing,
     cinemas,
     dashboard,
     logs,
@@ -21,6 +22,7 @@ from backend.api.routes import (
 
 api_router = APIRouter()
 api_router.include_router(system.public_router)
+api_router.include_router(billing.webhook_router)
 api_router.include_router(viewer.router)
 api_router.include_router(system.admin_router)
 api_router.include_router(dashboard.router)
@@ -34,3 +36,4 @@ api_router.include_router(security.router)
 api_router.include_router(analytics.router)
 api_router.include_router(logs.router)
 api_router.include_router(settings.router)
+api_router.include_router(billing.router)

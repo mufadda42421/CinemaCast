@@ -15,7 +15,7 @@ import psutil
 
 from backend.core.config import now_iso, now_utc, parse_iso, to_iso, get_active_port
 from backend.core.database import get_db, transaction
-from backend.services import analytics
+from backend.services import analytics, billing
 from backend.services.logs import log_event
 from backend.services.movie_manager import MovieError, hls_file_path, hls_ready
 from backend.services.network_manager import base_url_for, preferred_interface
@@ -440,6 +440,15 @@ def authorize_viewer(
         analytics.record_failure()
         raise ViewerError("viewers_blocked", "New viewers are temporarily blocked by cinema staff. Try again shortly.", 403)
 
+    # Show-level billing gate: the show must be paid before any new viewer joins.
+    viewer_key = billing.viewer_key_for(device_hash, client_ip)
+    try:
+        billing.check_viewer_admission(int(qr["id"]), viewer_key)
+    except billing.BillingError as exc:
+        analytics.record_failure()
+        log_event("INFO", "billing", "New viewer was blocked because the show is not paid", {"qr_session_id": int(qr["id"]), "code": exc.code})
+        raise ViewerError(exc.code, exc.message, exc.status_code, exc.extra) from exc
+
     global_limit = int(get_setting("streaming_max_viewers") or 20)
     qr_limit = int(qr["max_viewers"] or 1)
     effective_limit = min(global_limit, qr_limit)
@@ -503,6 +512,11 @@ def authorize_viewer(
                 "live" if live_mode else "vod",
             ),
         )
+    # Count this viewer once per show. Reconnects and resumed sessions are never charged again.
+    try:
+        billing.record_viewer_join(int(qr["id"]), viewer_key, session_id)
+    except billing.BillingError:
+        pass
     analytics.record_session_start(movie.get("hls_quality"))
     if int(now.timestamp()) // 86400:
         analytics.record_peak(count_active_viewers())

@@ -24,6 +24,8 @@ SETTING_SPECS: dict[str, tuple[Any, str, dict[str, Any]]] = {
     "streaming_idle_timeout_seconds": (25, "int", {"min": 10, "max": 300}),
     "streaming_auto_expire_idle": (True, "bool", {}),
     "streaming_live_mode": (False, "bool", {}),
+    # Billing
+    "billing_viewer_identity": ("device_ip", "choice", {"choices": ["device_ip", "device"]}),
     # Server
     "server_port": (8730, "int", {"min": 1024, "max": 65535}),
     "network_interface": ("", "str", {"max": 128, "allow_empty": True}),

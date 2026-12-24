@@ -131,6 +131,119 @@ export interface QrSession {
   total_joins: number;
   active_viewers: number;
   status: "active" | "expired" | "disabled" | "revoked";
+  show_id?: string;
+  payment_status?: ShowPaymentStatus;
+  payment_status_label?: string;
+  billing?: ShowBillingSummary;
+}
+
+export type ShowPaymentStatus = "not_paid" | "awaiting_payment" | "payment_verified" | "active" | "completed" | "expired" | "payment_failed";
+
+export interface ShowBillingSummary {
+  show_id: string;
+  qr_id: number;
+  billing_plan: "" | "pay_per_viewer" | "unlimited_pass";
+  billing_plan_label: string;
+  billing_currency: "" | "INR" | "USD";
+  payment_status: ShowPaymentStatus;
+  payment_status_label: string;
+  billable_viewers: number;
+  prepaid_viewers: number;
+  unlimited_viewers: boolean;
+  amount_charged_minor: number;
+  unit_amount_minor: number;
+  pass_amount_minor: number;
+  show_started_at: string | null;
+  show_ended_at: string | null;
+  expires_at: string | null;
+  active_viewers: number;
+  pending_payment: {
+    id: number;
+    transaction_id: string;
+    provider: string;
+    currency: string;
+    amount_minor: number;
+    plan: string;
+    viewers_covered: number;
+    checkout_url_available: boolean;
+  } | null;
+  latest_payment: PaymentRecord | null;
+  last_transaction_id: string | null;
+  remaining_viewer_slots: number | null;
+  currency_symbol: string;
+}
+
+export interface CurrencyPricing {
+  currency: "INR" | "USD";
+  symbol: string;
+  label: string;
+  provider: "razorpay" | "stripe";
+  provider_ready: boolean;
+  pay_per_viewer_minor: number;
+  unlimited_pass_minor: number;
+}
+
+export interface BillingConfig {
+  currencies: Record<"INR" | "USD", CurrencyPricing>;
+  plans: Record<string, { id: string; label: string; describes: string }>;
+  viewer_identity: string;
+  webhook_paths: Record<string, string>;
+  notes: string[];
+}
+
+export interface PaymentRecord {
+  id: number;
+  transaction_id: string;
+  qr_session_id: number;
+  show_id: string;
+  plan: "pay_per_viewer" | "unlimited_pass";
+  plan_label: string;
+  provider: "razorpay" | "stripe";
+  currency: "INR" | "USD";
+  currency_symbol: string;
+  amount_minor: number;
+  viewers_covered: number;
+  status: "pending" | "success" | "failed" | "cancelled" | "refunded";
+  status_label: string;
+  provider_order_id: string;
+  provider_payment_id: string;
+  provider_refund_id: string;
+  refunded_amount_minor: number;
+  failure_reason: string;
+  paid_at: string | null;
+  refunded_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string | null;
+  checkout_url: string;
+  show_ended: boolean;
+  hall_name?: string;
+  cinema_name?: string;
+  movie_title?: string;
+}
+
+export interface ShowRow extends ShowBillingSummary {
+  hall_id: number;
+  hall_name: string;
+  cinema_name: string;
+  movie_title: string;
+  qr_status: string;
+}
+
+export interface RevenueDashboard {
+  generated_at: string;
+  filters: { date_from: string | null; date_to: string | null; show_id: string | null; plan: string | null };
+  revenue_by_currency: Record<string, { total_minor: number; ppv_minor: number; pass_minor: number; ppv_payments: number; pass_purchases: number; paid_viewers: number }>;
+  shows_total: number;
+  billable_viewers_total: number;
+  pay_per_viewer_revenue: Record<string, number>;
+  unlimited_pass_revenue: Record<string, number>;
+  unlimited_pass_purchases: Record<string, number>;
+  revenue_by_date: Array<Record<string, any>>;
+  shows: ShowRow[];
+  payments: PaymentRecord[];
+  failed_payments: PaymentRecord[];
+  refunds: PaymentRecord[];
 }
 
 export interface QrResponse {

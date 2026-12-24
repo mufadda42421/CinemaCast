@@ -177,7 +177,73 @@ ALTER TABLE qr_sessions ADD COLUMN live_started_at TEXT;
 ALTER TABLE streaming_sessions ADD COLUMN playback_mode TEXT NOT NULL DEFAULT 'vod';
 """
 
-MIGRATIONS: list[tuple[int, str]] = [(1, MIGRATION_1), (2, MIGRATION_2)]
+MIGRATION_3 = """
+ALTER TABLE qr_sessions ADD COLUMN show_id TEXT;
+ALTER TABLE qr_sessions ADD COLUMN billing_plan TEXT NOT NULL DEFAULT '';
+ALTER TABLE qr_sessions ADD COLUMN billing_currency TEXT NOT NULL DEFAULT '';
+ALTER TABLE qr_sessions ADD COLUMN payment_status TEXT NOT NULL DEFAULT 'not_paid';
+ALTER TABLE qr_sessions ADD COLUMN prepaid_viewers INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE qr_sessions ADD COLUMN billable_viewers INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE qr_sessions ADD COLUMN amount_charged_minor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE qr_sessions ADD COLUMN unit_amount_minor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE qr_sessions ADD COLUMN pass_amount_minor INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE qr_sessions ADD COLUMN show_started_at TEXT;
+ALTER TABLE qr_sessions ADD COLUMN show_ended_at TEXT;
+ALTER TABLE qr_sessions ADD COLUMN last_payment_id INTEGER;
+UPDATE qr_sessions SET show_id = lower(hex(randomblob(12))) WHERE show_id IS NULL;
+UPDATE qr_sessions SET show_started_at = created_at WHERE show_started_at IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_qr_show_id ON qr_sessions(show_id);
+
+CREATE TABLE IF NOT EXISTS billing_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    transaction_id TEXT NOT NULL UNIQUE,
+    qr_session_id INTEGER NOT NULL REFERENCES qr_sessions(id) ON DELETE CASCADE,
+    show_id TEXT NOT NULL,
+    plan TEXT NOT NULL CHECK(plan IN ('pay_per_viewer', 'unlimited_pass')),
+    provider TEXT NOT NULL CHECK(provider IN ('razorpay', 'stripe')),
+    currency TEXT NOT NULL CHECK(currency IN ('INR', 'USD')),
+    amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+    viewers_covered INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'success', 'failed', 'cancelled', 'refunded')),
+    provider_order_id TEXT,
+    provider_payment_id TEXT,
+    provider_refund_id TEXT,
+    checkout_url TEXT NOT NULL DEFAULT '',
+    refunded_amount_minor INTEGER NOT NULL DEFAULT 0,
+    failure_reason TEXT NOT NULL DEFAULT '',
+    paid_at TEXT,
+    refunded_at TEXT,
+    cancelled_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_provider_order ON billing_payments(provider, provider_order_id) WHERE provider_order_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_provider_payment ON billing_payments(provider, provider_payment_id) WHERE provider_payment_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_billing_payments_show ON billing_payments(qr_session_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_billing_payments_status ON billing_payments(status, created_at);
+
+CREATE TABLE IF NOT EXISTS billing_events (
+    event_id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payment_id INTEGER,
+    received_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS show_billable_viewers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    qr_session_id INTEGER NOT NULL REFERENCES qr_sessions(id) ON DELETE CASCADE,
+    show_id TEXT NOT NULL,
+    viewer_key TEXT NOT NULL,
+    first_session_id TEXT,
+    billed_at TEXT NOT NULL,
+    unit_amount_minor INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(qr_session_id, viewer_key)
+);
+CREATE INDEX IF NOT EXISTS idx_billable_show ON show_billable_viewers(qr_session_id, billed_at);
+"""
+
+MIGRATIONS: list[tuple[int, str]] = [(1, MIGRATION_1), (2, MIGRATION_2), (3, MIGRATION_3)]
 
 
 def connect() -> sqlite3.Connection:

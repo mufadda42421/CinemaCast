@@ -11,6 +11,8 @@ import Dashboard from "./pages/Dashboard";
 import Movies from "./pages/Movies";
 import Streaming from "./pages/Streaming";
 import QrGenerator from "./pages/QrGenerator";
+import Pricing from "./pages/Pricing";
+import Revenue from "./pages/Revenue";
 import CinemaConfig from "./pages/CinemaConfig";
 import NetworkManager from "./pages/NetworkManager";
 import SecurityCenter from "./pages/SecurityCenter";
@@ -131,6 +133,8 @@ function AppRoutes() {
         <Route path="movies" element={<Movies />} />
         <Route path="streaming" element={<Streaming />} />
         <Route path="qr" element={<QrGenerator />} />
+        <Route path="pricing" element={<Pricing />} />
+        <Route path="revenue" element={<Revenue />} />
         <Route path="cinemas" element={<CinemaConfig />} />
         <Route path="network" element={<NetworkManager />} />
         <Route path="security" element={<SecurityCenter />} />

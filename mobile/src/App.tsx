@@ -216,6 +216,14 @@ function errorInfoFor(err: unknown, mode: "authorize" | "playback"): ErrorInfo &
         canRetry: true,
         transient: false,
       };
+    case "payment_required":
+      return {
+        phase: "revoked",
+        title: "Show is not active yet",
+        message: typeof failure.message === "string" && failure.message ? failure.message : "This show is waiting for cinema staff to activate it. Try again shortly.",
+        canRetry: true,
+        transient: false,
+      };
     case "viewers_blocked":
       return {
         phase: "viewers_blocked",

@@ -79,6 +79,28 @@ To embed FFmpeg in your own installer: copy `ffmpeg.exe` and `ffprobe.exe` into 
 
 to the `bundle` object in `desktop/src-tauri/tauri.conf.json`, then rebuild. The Rust shell passes the resource paths to the backend. Check the About page after install to confirm both tools are found.
 
+## Show billing and payments
+
+CinemaCast is free to download. Each show uses one plan, chosen on the **Show Pricing** page before viewers join:
+
+- **Pay Per Viewer**: ₹50 (INR) or $0.50 (USD) per unique billable viewer. The owner pays for viewer slots in advance; each unique viewer uses one slot. Reconnects and resumed sessions are never charged again.
+- **Unlimited Show Pass**: ₹499 (INR) or $4.90 (USD) per show. One verified payment unlocks unlimited viewers for that show only. It is never carried over to another show.
+
+Both plans cannot be combined or changed for the same show. Viewers are blocked with a clear message until the required payment is verified.
+
+Payments use hosted checkout pages from the provider (no card details touch CinemaCast): Razorpay for INR, Stripe for USD. Shows unlock only after a signed provider webhook or an authoritative server-side provider check. All prices and totals are calculated on the backend.
+
+Set these environment variables on the server (desktop app: system environment, then restart CinemaCast):
+
+| Variable | Purpose |
+| --- | --- |
+| `CINEMACAST_PUBLIC_BASE_URL` | Public HTTPS base URL that reaches the backend, for example through your reverse proxy. Provider redirects and webhook routes use it. |
+| `CINEMACAST_RAZORPAY_KEY_ID`, `CINEMACAST_RAZORPAY_KEY_SECRET`, `CINEMACAST_RAZORPAY_WEBHOOK_SECRET` | Razorpay keys and webhook secret (INR). Set the Razorpay webhook URL to `<base>/api/webhooks/razorpay`. |
+| `CINEMACAST_STRIPE_SECRET_KEY`, `CINEMACAST_STRIPE_WEBHOOK_SECRET` | Stripe secret key and webhook signing secret (USD). Set the Stripe webhook URL to `<base>/api/webhooks/stripe`. |
+| `CINEMACAST_PRICE_INR_PAY_PER_VIEWER`, `CINEMACAST_PRICE_INR_UNLIMITED_PASS`, `CINEMACAST_PRICE_USD_PAY_PER_VIEWER`, `CINEMACAST_PRICE_USD_UNLIMITED_PASS` | Optional price overrides in major units (for example `60` or `5.90`). INR and USD prices are independent; there is no conversion. |
+
+If the keys for a currency are missing, the Show Pricing page says so and no payment is created. Revenue, payment history, failed payments, refunds and receipts are on the **Revenue & Billing** page. Refunds are sent through the provider API and remove the show entitlement when the refund is full.
+
 ## Data and privacy
 
 - Default data folder: `%LOCALAPPDATA%\CinemaCast` (override with `CINEMACAST_DATA_DIR`). It contains the SQLite database, `admin_token.txt`, `secret.key`, HLS renditions, thumbnails, backups and logs.

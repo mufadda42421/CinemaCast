@@ -51,6 +51,7 @@ const FIELD_INFO: Record<string, { label: string; hint?: string }> = {
   streaming_idle_timeout_seconds: { label: "Idle timeout (seconds)", hint: "A viewer with no heartbeat or stream activity for this long is treated as disconnected." },
   streaming_auto_expire_idle: { label: "End idle sessions automatically", hint: "When off, idle sessions are marked idle but not ended automatically." },
   streaming_live_mode: { label: "Live playback from the server", hint: "When on, the server decides the playback position. Every viewer joins the same live point and cannot pause, seek, rewind or change the speed." },
+  billing_viewer_identity: { label: "Billable viewer identity rule", hint: "Device + IP counts one device on one network address as one viewer (best protection against cleared cookies). Device counts only the device cookie. Reconnects are never charged again with either rule." },
   server_port: { label: "Server port", hint: "Local port for the admin interface and viewer pages. Changing it requires a backend restart." },
   network_interface: { label: "Viewer network interface", hint: "Automatic uses the active local adapter. Binding an adapter ends active sessions and revokes every QR link." },
   allowed_subnets: { label: "Allowed viewer networks", hint: "Optional comma-separated private IPv4 ranges (for example 192.168.10.0/24). Leave empty to allow only the connected local subnets of the chosen viewer interface. Loopback is always allowed." },
@@ -79,7 +80,7 @@ const SECTIONS: Array<{ id: string; title: string; description: string; icon: ty
     title: "Streaming",
     description: "Quality, duration and viewer limits for HLS playback.",
     icon: SlidersHorizontal,
-    keys: ["streaming_default_quality", "streaming_max_quality", "streaming_hls_segment_seconds", "streaming_max_viewers", "streaming_session_duration_minutes", "streaming_idle_timeout_seconds", "streaming_auto_expire_idle", "streaming_live_mode"],
+    keys: ["streaming_default_quality", "streaming_max_quality", "streaming_hls_segment_seconds", "streaming_max_viewers", "streaming_session_duration_minutes", "streaming_idle_timeout_seconds", "streaming_auto_expire_idle", "streaming_live_mode", "billing_viewer_identity"],
   },
   {
     id: "server",
@@ -120,6 +121,8 @@ const CHOICE_LABELS: Record<string, string> = {
   dark: "Dark (black and grey)",
   light: "Light (white and blue)",
   en: "English (only bundled language)",
+  device_ip: "Device + IP address",
+  device: "Device cookie only",
 };
 
 const SECTION_ICON_TONE: Record<string, string> = {

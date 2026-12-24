@@ -125,3 +125,13 @@ class SettingsIn(BaseModel):
 
 class DatabasePathIn(BaseModel):
     path: str = Field(min_length=1, max_length=1024)
+
+
+class CheckoutIn(BaseModel):
+    plan: Literal["pay_per_viewer", "unlimited_pass"]
+    currency: Literal["INR", "USD"]
+    viewers: int | None = Field(default=None, ge=1, le=10000)
+
+
+class RefundIn(BaseModel):
+    reason: str = Field(default="", max_length=240)

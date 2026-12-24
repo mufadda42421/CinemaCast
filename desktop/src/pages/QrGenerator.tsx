@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Users,
+  Wallet,
   WifiOff,
 } from "lucide-react";
 import { api, downloadFromApi } from "../lib/api";
@@ -45,6 +46,16 @@ const STATUS_META: Record<string, { label: string; tone: "success" | "warning" |
   expired: { label: "Expired", tone: "warning" },
   disabled: { label: "Disabled", tone: "neutral" },
   revoked: { label: "Revoked", tone: "danger" },
+};
+
+const BILLING_TONE: Record<string, "accent" | "success" | "warning" | "danger" | "neutral" | "violet"> = {
+  not_paid: "neutral",
+  awaiting_payment: "warning",
+  payment_verified: "accent",
+  active: "success",
+  completed: "neutral",
+  expired: "warning",
+  payment_failed: "danger",
 };
 
 export default function QrGenerator() {
@@ -232,6 +243,14 @@ export default function QrGenerator() {
             <Badge tone={server?.lan_available ? "accent" : "warning"} dot>
               {server?.lan_available ? `${server?.address}:${server?.port}` : "No LAN address"}
             </Badge>
+            {qr?.billing ? (
+              <Badge tone={BILLING_TONE[qr.billing.payment_status] ?? "neutral"} dot pulse={qr.billing.payment_status === "active"}>
+                {qr.billing.payment_status_label}
+              </Badge>
+            ) : null}
+            <Link to="/pricing" className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 text-[13px] font-medium text-ink transition-colors hover:border-white/[0.15]">
+              <Wallet className="h-4 w-4 text-accent" /> Pricing & payment
+            </Link>
           </>
         }
       />
@@ -353,6 +372,17 @@ export default function QrGenerator() {
             <div>
               <h2 className="font-display text-[16px] font-semibold tracking-[-0.01em]">Live QR preview</h2>
               <p className="mt-0.5 text-xs text-muted">{qr ? `${qr.movie_title} · ${qr.hall_name}` : "Generate a code to preview it here."}</p>
+              {qr?.billing ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] leading-relaxed text-muted">
+                  <span>Billing:</span>
+                  <span className="font-medium text-ink/80">{qr.billing.billing_plan_label || "No plan chosen"}</span>
+                  <span>·</span>
+                  <span>{qr.billing.billable_viewers} unique viewer{qr.billing.billable_viewers === 1 ? "" : "s"}</span>
+                  {qr.billing.payment_status === "awaiting_payment" || qr.billing.payment_status === "payment_failed" || qr.billing.payment_status === "not_paid" ? (
+                    <span className="text-warning">· viewers cannot join until payment is verified</span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
             {qr && statusMeta ? (
               <Badge tone={statusMeta.tone} dot pulse={qr.is_active}>

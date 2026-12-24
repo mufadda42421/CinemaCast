@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import uuid
 from pathlib import Path
 
 _TEST_DATA_DIR = Path(tempfile.mkdtemp(prefix="cinemacast-tests-"))
@@ -23,6 +24,9 @@ from backend.services import movie_manager, streaming  # noqa: E402
 from backend.services.security import get_admin_token, get_limiter  # noqa: E402
 
 _TABLES = (
+    "billing_events",
+    "show_billable_viewers",
+    "billing_payments",
     "streaming_sessions",
     "qr_sessions",
     "halls",
@@ -184,12 +188,44 @@ def ready_hall(client, admin_headers, sample_video):
     return {"cinema_id": cinema_id, "hall_id": hall_id, "movie_id": movie_id, "movie": movie, "hall": active.json()["hall"]}
 
 
-def make_qr(client, admin_headers, hall_id: int, **overrides) -> dict:
+def grant_pass_payment(qr_id: int, currency: str = "INR") -> int:
+    """Test setup helper: record a verified Unlimited Show Pass through the real billing ledger."""
+    from backend.core.config import now_iso
+    from backend.services import billing
+
+    amount = billing.prices_minor(currency, billing.PLAN_PASS)
+    now = now_iso()
+    with transaction() as conn:
+        show = conn.execute("SELECT show_id FROM qr_sessions WHERE id = ?", (qr_id,)).fetchone()
+        tx = "cc_test_" + uuid.uuid4().hex[:16]
+        cursor = conn.execute(
+            """
+            INSERT INTO billing_payments(transaction_id, qr_session_id, show_id, plan, provider, currency, amount_minor, viewers_covered, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pending', ?, ?)
+            """,
+            (tx, qr_id, show["show_id"], billing.PLAN_PASS, billing.PROVIDER_FOR_CURRENCY[currency], currency, amount, now, now),
+        )
+        payment_id = int(cursor.lastrowid)
+        conn.execute(
+            "UPDATE qr_sessions SET billing_plan = ?, billing_currency = ?, pass_amount_minor = ? WHERE id = ? AND billing_plan = ''",
+            (billing.PLAN_PASS, currency, amount, qr_id),
+        )
+    billing._apply_payment_success(payment_id, "pay_test_" + uuid.uuid4().hex[:12], amount_minor=amount, currency=currency, source="test_setup")
+    return payment_id
+
+
+def make_qr(client, admin_headers, hall_id: int, paid: bool = True, currency: str = "INR", **overrides) -> dict:
     body = {"hall_id": hall_id, "expires_minutes": 30, "max_viewers": 2, "watermark_enabled": True}
     body.update(overrides)
     response = client.post("/api/qr/generate", headers=admin_headers, json=body)
     assert response.status_code == 200, response.text
-    return response.json()["qr"]
+    qr = response.json()["qr"]
+    if paid:
+        grant_pass_payment(int(qr["id"]), currency)
+        from backend.services import qr_generator
+
+        qr = qr_generator.get_qr(int(qr["id"]))
+    return qr
 
 
 def token_from_url(url: str) -> str:

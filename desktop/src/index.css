@@ -247,3 +247,91 @@ input[type="range"] {
 .recharts-default-tooltip {
   border-radius: 12px !important;
 }
+
+/* Pricing cards and the POPULAR badge */
+@keyframes popular-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.4), 0 10px 26px -10px rgba(244, 63, 94, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(251, 146, 60, 0), 0 14px 34px -8px rgba(244, 63, 94, 0.8);
+  }
+}
+
+.popular-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: linear-gradient(90deg, #f97316 0%, #f43f5e 55%, #a855f7 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.4), 0 10px 26px -10px rgba(244, 63, 94, 0.65);
+  animation: popular-glow 2.6s ease-in-out infinite;
+}
+
+.pricing-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  border-radius: 22px;
+  border: 1px solid var(--color-line, rgba(255, 255, 255, 0.08));
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.012) 60%);
+  padding: 1.5rem;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  cursor: pointer;
+}
+
+.pricing-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.pricing-card-popular {
+  border-color: rgba(251, 146, 60, 0.42);
+  background: linear-gradient(160deg, rgba(251, 146, 60, 0.11) 0%, rgba(168, 85, 247, 0.07) 55%, rgba(255, 255, 255, 0.015) 100%);
+  box-shadow: 0 28px 70px -34px rgba(251, 146, 60, 0.65);
+  padding: 1.75rem 1.65rem;
+}
+
+.pricing-card-popular:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 34px 80px -30px rgba(251, 146, 60, 0.75);
+}
+
+.pricing-card-selected {
+  border-color: rgba(148, 163, 184, 0.85);
+  box-shadow: 0 0 0 2px rgba(148, 163, 184, 0.35), 0 26px 60px -30px rgba(148, 163, 184, 0.6);
+}
+
+.pricing-card-popular.pricing-card-selected {
+  border-color: rgba(251, 146, 60, 0.95);
+  box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.4), 0 30px 75px -28px rgba(251, 146, 60, 0.8);
+}
+
+.pricing-card:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popular-badge {
+    animation: none;
+  }
+  .pricing-card,
+  .pricing-card-popular {
+    transition: none;
+  }
+  .pricing-card:hover,
+  .pricing-card-popular:hover {
+    transform: none;
+  }
+}
