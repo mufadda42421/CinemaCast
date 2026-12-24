@@ -243,7 +243,32 @@ CREATE TABLE IF NOT EXISTS show_billable_viewers (
 CREATE INDEX IF NOT EXISTS idx_billable_show ON show_billable_viewers(qr_session_id, billed_at);
 """
 
-MIGRATIONS: list[tuple[int, str]] = [(1, MIGRATION_1), (2, MIGRATION_2), (3, MIGRATION_3)]
+MIGRATION_4 = """
+CREATE TABLE IF NOT EXISTS app_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    transaction_id TEXT NOT NULL UNIQUE,
+    provider TEXT NOT NULL CHECK(provider IN ('razorpay', 'stripe')),
+    currency TEXT NOT NULL CHECK(currency IN ('INR', 'USD')),
+    amount_minor INTEGER NOT NULL CHECK(amount_minor > 0),
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'success', 'failed', 'cancelled', 'refunded')),
+    provider_order_id TEXT,
+    provider_payment_id TEXT,
+    provider_refund_id TEXT,
+    checkout_url TEXT NOT NULL DEFAULT '',
+    refunded_amount_minor INTEGER NOT NULL DEFAULT 0,
+    failure_reason TEXT NOT NULL DEFAULT '',
+    paid_at TEXT,
+    refunded_at TEXT,
+    cancelled_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_app_pay_provider_order ON app_payments(provider, provider_order_id) WHERE provider_order_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_app_pay_provider_payment ON app_payments(provider, provider_payment_id) WHERE provider_payment_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_app_pay_status ON app_payments(status, created_at);
+"""
+
+MIGRATIONS: list[tuple[int, str]] = [(1, MIGRATION_1), (2, MIGRATION_2), (3, MIGRATION_3), (4, MIGRATION_4)]
 
 
 def connect() -> sqlite3.Connection:

@@ -79,6 +79,12 @@ To embed FFmpeg in your own installer: copy `ffmpeg.exe` and `ffprobe.exe` into 
 
 to the `bundle` object in `desktop/src-tauri/tauri.conf.json`, then rebuild. The Rust shell passes the resource paths to the backend. Check the About page after install to confirm both tools are found.
 
+## App access and view-only mode
+
+CinemaCast opens in **view-only mode** until the app is unlocked. You can open and read every page, but the server blocks every feature request (POST, PUT, PATCH, DELETE) with HTTP 402 `payment_required`. Only read requests, the viewer site and the payment endpoints stay available while locked.
+
+Open **Unlock CinemaCast**, choose INR or USD, press the pay button and complete the payment on the hosted provider page. The price defaults to ₹499 (INR) and $4.90 (USD) for one one-time payment. CinemaCast verifies the payment through the signed provider webhook or a server-side provider query; a browser success page never unlocks the app. A full refund removes the unlock. The app unlock covers the CinemaCast app; each show still needs its own show plan.
+
 ## Show billing and payments
 
 CinemaCast is free to download. Each show uses one plan, chosen on the **Show Pricing** page before viewers join:
@@ -98,6 +104,7 @@ Set these environment variables on the server (desktop app: system environment, 
 | `CINEMACAST_RAZORPAY_KEY_ID`, `CINEMACAST_RAZORPAY_KEY_SECRET`, `CINEMACAST_RAZORPAY_WEBHOOK_SECRET` | Razorpay keys and webhook secret (INR). Set the Razorpay webhook URL to `<base>/api/webhooks/razorpay`. |
 | `CINEMACAST_STRIPE_SECRET_KEY`, `CINEMACAST_STRIPE_WEBHOOK_SECRET` | Stripe secret key and webhook signing secret (USD). Set the Stripe webhook URL to `<base>/api/webhooks/stripe`. |
 | `CINEMACAST_PRICE_INR_PAY_PER_VIEWER`, `CINEMACAST_PRICE_INR_UNLIMITED_PASS`, `CINEMACAST_PRICE_USD_PAY_PER_VIEWER`, `CINEMACAST_PRICE_USD_UNLIMITED_PASS` | Optional price overrides in major units (for example `60` or `5.90`). INR and USD prices are independent; there is no conversion. |
+| `CINEMACAST_PRICE_INR_APP_UNLOCK`, `CINEMACAST_PRICE_USD_APP_UNLOCK` | Optional one-time app unlock price overrides in major units. Defaults: ₹499 and $4.90. The same provider keys and webhook URLs are used for the app unlock. |
 
 If the keys for a currency are missing, the Show Pricing page says so and no payment is created. Revenue, payment history, failed payments, refunds and receipts are on the **Revenue & Billing** page. Refunds are sent through the provider API and remove the show entitlement when the refund is full.
 

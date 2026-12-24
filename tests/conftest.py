@@ -24,6 +24,7 @@ from backend.services import movie_manager, streaming  # noqa: E402
 from backend.services.security import get_admin_token, get_limiter  # noqa: E402
 
 _TABLES = (
+    "app_payments",
     "billing_events",
     "show_billable_viewers",
     "billing_payments",
@@ -46,6 +47,21 @@ def client():
         yield test_client
 
 
+def grant_app_unlock() -> None:
+    """Test setup helper: record a verified app-unlock payment in the real ledger."""
+    from backend.core.config import now_iso
+
+    now = now_iso()
+    with transaction() as conn:
+        conn.execute(
+            """
+            INSERT INTO app_payments(transaction_id, provider, currency, amount_minor, status, created_at, updated_at, paid_at)
+            VALUES (?, 'razorpay', 'INR', 49900, 'success', ?, ?, ?)
+            """,
+            ("cc_app_test_" + uuid.uuid4().hex[:12], now, now, now),
+        )
+
+
 @pytest.fixture(autouse=True)
 def reset_state(client):
     """Give every test a clean database, runtime config and in-memory state."""
@@ -62,6 +78,8 @@ def reset_state(client):
     with transaction() as conn:
         for table in _TABLES:
             conn.execute(f"DELETE FROM {table}")
+    # Most tests exercise unlocked features. A test can delete app_payments to check view-only mode.
+    grant_app_unlock()
     yield
     streaming.reset_runtime_state()
     movie_manager.reset_runtime_state()

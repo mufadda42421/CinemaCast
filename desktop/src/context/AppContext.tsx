@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/format";
-import type { Cinema, Hall } from "../lib/types";
+import type { AppAccessStatus, Cinema, Hall } from "../lib/types";
 
 interface AppContextValue {
   halls: Hall[];
@@ -18,6 +18,10 @@ interface AppContextValue {
   applyThemeLocal: (theme: string) => void;
   notificationsEnabled: boolean;
   setNotificationsLocal: (value: boolean) => void;
+  access: AppAccessStatus | null;
+  accessLoading: boolean;
+  unlocked: boolean;
+  refreshAccess: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -59,6 +63,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [serverTick, setServerTick] = useState(0);
   const [theme, setTheme] = useState<"dark" | "light">(() => readStoredTheme());
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [access, setAccess] = useState<AppAccessStatus | null>(null);
+  const [accessLoading, setAccessLoading] = useState(true);
   const hallsRef = useRef<Hall[]>([]);
   hallsRef.current = halls;
 
@@ -81,6 +87,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setHallsLoading(false);
     }
   }, []);
+
+  const refreshAccess = useCallback(async () => {
+    try {
+      const status = await api<AppAccessStatus>("/api/access/status");
+      setAccess(status);
+    } catch {
+      /* keep the previous state; the backend still enforces the gate */
+    } finally {
+      setAccessLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAccess();
+    const timer = window.setInterval(() => void refreshAccess(), 5000);
+    const onChange = () => void refreshAccess();
+    window.addEventListener("cinemacast:access-changed", onChange);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("cinemacast:access-changed", onChange);
+    };
+  }, [refreshAccess]);
 
   useEffect(() => {
     void refreshHalls();
@@ -153,6 +181,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const hall = useMemo(() => halls.find((item) => item.id === hallId) ?? null, [halls, hallId]);
 
+  const unlocked = access ? access.unlocked : true;
+
   const value = useMemo<AppContextValue>(
     () => ({
       halls,
@@ -169,8 +199,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       applyThemeLocal,
       notificationsEnabled,
       setNotificationsLocal,
+      access,
+      accessLoading,
+      unlocked,
+      refreshAccess,
     }),
-    [halls, cinemas, hallId, hall, setHallId, refreshHalls, hallsLoading, hallsError, serverTick, bumpServerTick, theme, applyThemeLocal, notificationsEnabled, setNotificationsLocal],
+    [halls, cinemas, hallId, hall, setHallId, refreshHalls, hallsLoading, hallsError, serverTick, bumpServerTick, theme, applyThemeLocal, notificationsEnabled, setNotificationsLocal, access, accessLoading, unlocked, refreshAccess],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

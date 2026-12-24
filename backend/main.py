@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import re
 import traceback
 from contextlib import asynccontextmanager
 from typing import Any
@@ -77,6 +78,19 @@ async def lifespan(app: FastAPI):
         system_service.graceful_cleanup()
 
 
+def _access_path_allowed(path: str) -> bool:
+    """Paths that stay available while the app is locked."""
+    if path.startswith("/api/access/") or path.startswith("/api/webhooks/") or path.startswith("/api/viewer/"):
+        return True
+    if path == "/api/system/shutdown":
+        return True
+    if re.fullmatch(r"/api/billing/shows/\d+/checkout", path):
+        return True
+    if re.fullmatch(r"/api/billing/payments/\d+/(open|verify|cancel)", path):
+        return True
+    return False
+
+
 def _safe_path_for_log(request: Request) -> str:
     path = request.url.path
     parts = path.split("/")
@@ -94,6 +108,25 @@ def create_app() -> FastAPI:
         openapi_url=None,
         lifespan=lifespan,
     )
+
+    @application.middleware("http")
+    async def access_gate(request: Request, call_next):
+        """View-only mode: allow reads and unlock payments, block all other features."""
+        method = request.method.upper()
+        path = request.url.path
+        if method not in ("GET", "HEAD", "OPTIONS") and path.startswith("/api/"):
+            from backend.services import app_access
+
+            if not _access_path_allowed(path) and not await asyncio.to_thread(app_access.is_unlocked):
+                return JSONResponse(
+                    status_code=402,
+                    content={"detail": {
+                        "code": "payment_required",
+                        "message": "CinemaCast is in view-only mode. You can look around, but features are locked until payment. Unlock CinemaCast on the Unlock page.",
+                        "unlock_required": True,
+                    }},
+                )
+        return await call_next(request)
 
     application.add_middleware(
         CORSMiddleware,

@@ -127,7 +127,17 @@ async function request(path: string, init: RequestInit, query?: Record<string, s
   } catch {
     throw new ApiError("Cannot reach the CinemaCast backend. It may still be starting, or it stopped unexpectedly.", 0, "network_error");
   }
-  if (!response.ok) throw await parseFailure(response);
+  if (!response.ok) {
+    const failure = await parseFailure(response);
+    if (failure.status === 402 || failure.code === "payment_required") {
+      try {
+        window.dispatchEvent(new Event("cinemacast:access-changed"));
+      } catch {
+        /* ignore */
+      }
+    }
+    throw failure;
+  }
   return response;
 }
 

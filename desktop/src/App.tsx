@@ -12,6 +12,7 @@ import Movies from "./pages/Movies";
 import Streaming from "./pages/Streaming";
 import QrGenerator from "./pages/QrGenerator";
 import Pricing from "./pages/Pricing";
+import Unlock from "./pages/Unlock";
 import Revenue from "./pages/Revenue";
 import CinemaConfig from "./pages/CinemaConfig";
 import NetworkManager from "./pages/NetworkManager";
@@ -83,7 +84,7 @@ function BootError({ message, onRetry, retrying }: { message: string; onRetry: (
 }
 
 function AppRoutes() {
-  const { halls, hallsLoading, hallsError, refreshHalls, hallId } = useApp();
+  const { halls, hallsLoading, hallsError, refreshHalls, hallId, access, accessLoading, unlocked } = useApp();
 
   useEffect(() => {
     if (!hallsLoading && halls.length > 0 && hallId !== null) {
@@ -107,6 +108,14 @@ function AppRoutes() {
     );
   }
 
+  if (accessLoading && !access && halls.length === 0) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-bg text-muted">
+        <Loader2 className="mr-2.5 h-4 w-4 animate-spin text-accent" /> Checking access…
+      </div>
+    );
+  }
+
   if (halls.length === 0 && hallsError) {
     return (
       <div className="flex h-screen items-center justify-center bg-bg px-6">
@@ -123,6 +132,20 @@ function AppRoutes() {
   }
 
   if (halls.length === 0) {
+    if (!unlocked) {
+      return (
+        <div className="relative h-screen w-screen overflow-y-auto bg-bg px-5 py-8 text-ink lg:px-8">
+          <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            <div className="bg-grid absolute inset-0" />
+            <div className="absolute -left-40 -top-52 h-[540px] w-[540px] rounded-full bg-accent/[0.075] blur-[130px]" />
+            <div className="absolute -right-40 top-10 h-[480px] w-[480px] rounded-full bg-accent-2/[0.075] blur-[130px]" />
+          </div>
+          <div className="relative">
+            <Unlock standalone />
+          </div>
+        </div>
+      );
+    }
     return <SetupWizard />;
   }
 
@@ -134,6 +157,7 @@ function AppRoutes() {
         <Route path="streaming" element={<Streaming />} />
         <Route path="qr" element={<QrGenerator />} />
         <Route path="pricing" element={<Pricing />} />
+        <Route path="unlock" element={<Unlock />} />
         <Route path="revenue" element={<Revenue />} />
         <Route path="cinemas" element={<CinemaConfig />} />
         <Route path="network" element={<NetworkManager />} />

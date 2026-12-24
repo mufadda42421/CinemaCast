@@ -42,6 +42,10 @@ The report gives a readiness score, step-by-step results, limitations and recomm
 - **Database location**: Settings copies the live database to a new file. The original file is kept. Restart the backend to use the new file.
 - Maintenance removes expired QR records, old ended sessions and old logs according to the retention settings. Daily aggregates remain.
 
+## View-only mode and app unlock
+
+CinemaCast opens in view-only mode. You can read every page, but all features are blocked until the app is unlocked. Open **Unlock CinemaCast**, pick INR or USD, press the pay button, complete the payment on the provider page and press **Verify payment** if the status does not update by itself. The app unlocks only after the server confirms the payment. A full refund locks the app again. The app unlock covers the app; each show still needs its own plan on the Show Pricing page.
+
 ## Show pricing and payments
 
 1. Generate a QR code in **QR Generator**. That creates a show with a unique show ID.

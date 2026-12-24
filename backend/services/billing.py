@@ -1032,7 +1032,12 @@ def handle_webhook(provider: str, raw_body: bytes, headers: dict[str, str]) -> d
 
     result: dict[str, Any] = {"ok": True, "event_type": event_type, "processed": False}
     try:
-        if provider == "razorpay":
+        from backend.services import app_access
+
+        app_result = app_access.process_razorpay_event(event_type, payload) if provider == "razorpay" else app_access.process_stripe_event(event_type, payload)
+        if app_result is not None:
+            result.update(app_result)
+        elif provider == "razorpay":
             result.update(_process_razorpay_event(event_type, payload))
         else:
             result.update(_process_stripe_event(event_type, payload))

@@ -135,3 +135,7 @@ class CheckoutIn(BaseModel):
 
 class RefundIn(BaseModel):
     reason: str = Field(default="", max_length=240)
+
+
+class AccessCheckoutIn(BaseModel):
+    currency: Literal["INR", "USD"]

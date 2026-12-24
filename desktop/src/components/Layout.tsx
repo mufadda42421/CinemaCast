@@ -10,6 +10,7 @@ import {
   IndianRupee,
   LayoutDashboard,
   Loader2,
+  Lock,
   Moon,
   Network,
   PanelLeftClose,
@@ -65,6 +66,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     label: "System",
     items: [
       { to: "/logs", label: "System Logs", icon: ScrollText },
+      { to: "/unlock", label: "Unlock CinemaCast", icon: Lock },
       { to: "/settings", label: "Settings", icon: Settings },
       { to: "/about", label: "About CinemaCast", icon: Info },
     ],
@@ -84,6 +86,7 @@ const PAGE_HINTS: Record<string, string> = {
   "/viewers": "Live session control",
   "/analytics": "Usage and bandwidth reports",
   "/logs": "Operational audit trail",
+  "/unlock": "View-only mode and one-time app unlock",
   "/settings": "Streaming, server, security and storage",
   "/about": "Version, environment and legal notes",
 };
@@ -101,7 +104,7 @@ interface ServerState {
 
 export default function Layout() {
   const location = useLocation();
-  const { halls, hallId, setHallId, serverTick, bumpServerTick, notificationsEnabled, theme, applyThemeLocal } = useApp();
+  const { halls, hallId, setHallId, serverTick, bumpServerTick, notificationsEnabled, theme, applyThemeLocal, unlocked } = useApp();
   const { push } = useToast();
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
@@ -306,7 +309,8 @@ export default function Layout() {
             <button
               type="button"
               onClick={() => void toggleServer()}
-              disabled={serverBusy || serverOffline}
+              disabled={serverBusy || serverOffline || !unlocked}
+              title={!unlocked ? "Pay to unlock CinemaCast before using server features." : undefined}
               className={cn(
                 "inline-flex h-10 items-center gap-2 rounded-xl px-4 text-[12.5px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-45",
                 running
@@ -319,6 +323,17 @@ export default function Layout() {
             </button>
           </div>
         </header>
+
+        {!unlocked ? (
+          <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 border-b border-warning/20 bg-warning/[0.08] px-5 py-2.5 text-[12px] text-warning lg:px-8">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <Lock className="h-3.5 w-3.5 shrink-0" /> View-only mode: you can look around, but all features are locked until payment.
+            </span>
+            <NavLink to="/unlock" className="rounded-lg border border-warning/30 bg-warning/[0.1] px-3 py-1.5 font-semibold text-warning transition-colors hover:bg-warning/[0.18]">
+              Unlock CinemaCast
+            </NavLink>
+          </div>
+        ) : null}
 
         <div className="app-scroll relative z-10 flex-1">
           <div className="mx-auto w-full max-w-[1580px] px-5 py-6 lg:px-8 lg:py-7">

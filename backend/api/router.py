@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from backend.api.routes import (
+    access,
     analytics,
     billing,
     cinemas,
@@ -37,3 +38,4 @@ api_router.include_router(analytics.router)
 api_router.include_router(logs.router)
 api_router.include_router(settings.router)
 api_router.include_router(billing.router)
+api_router.include_router(access.router)

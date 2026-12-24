@@ -191,6 +191,49 @@ export interface BillingConfig {
   notes: string[];
 }
 
+export interface AppCurrencyPrice {
+  currency: "INR" | "USD";
+  symbol: string;
+  label: string;
+  provider: "razorpay" | "stripe";
+  provider_ready: boolean;
+  missing_env: string[];
+  price_minor: number;
+}
+
+export interface AppPaymentRecord {
+  id: number;
+  product: "app_unlock";
+  transaction_id: string;
+  provider: "razorpay" | "stripe";
+  currency: "INR" | "USD";
+  currency_symbol: string;
+  amount_minor: number;
+  status: "pending" | "success" | "failed" | "cancelled" | "refunded";
+  status_label: string;
+  provider_order_id: string;
+  provider_payment_id: string;
+  provider_refund_id: string;
+  refunded_amount_minor: number;
+  failure_reason: string;
+  paid_at: string | null;
+  refunded_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string | null;
+  checkout_url: string;
+}
+
+export interface AppAccessStatus {
+  unlocked: boolean;
+  mode: "full" | "view_only";
+  product: "app_unlock";
+  currencies: Record<"INR" | "USD", AppCurrencyPrice>;
+  pending_payment: AppPaymentRecord | null;
+  latest_payment: AppPaymentRecord | null;
+  notes: string[];
+}
+
 export interface PaymentRecord {
   id: number;
   transaction_id: string;
